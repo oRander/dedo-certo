@@ -1,6 +1,6 @@
 # 🎻 Dedo Certo
 
-Treino de escalas no violino, na 1ª posição. O app ouve pelo microfone e mostra, num braço de violino em escala real, **onde o dedo deve cair** e **onde o seu dedo está agora**, com a distância em milímetros.
+Treino de escalas no violino, na 1ª posição. O app mostra a nota, você toca e ele diz se está certa. Num braço de violino em escala real, ele mostra **onde o dedo deve cair** e **onde o seu dedo caiu**, com a distância em milímetros.
 
 ## Como funciona
 
