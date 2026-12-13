@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dedo Certo · violino</title>
+<meta name="description" content="Treino de escalas no violino: o app ouve pelo microfone e mostra no braço onde o seu dedo está e onde ele deve ficar.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎻</text></svg>">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <h1>Dedo Certo <small>violino · 1ª posição</small></h1>
+</header>
+
+<main>
+  <!-- Configuração -->
+  <section id="telaConfig" class="tela">
+    <div class="painel">
+      <h2>Escolha a escala</h2>
+      <label>Tonalidade <select id="tom"></select></label>
+      <label>Extensão <select id="ext"></select></label>
+      <label>Direção
+        <select id="direcao">
+          <option value="sobeDesce">Subir e descer</option>
+          <option value="sobe">Só subir</option>
+          <option value="desce">Só descer</option>
+        </select>
+      </label>
+      <label>Rigor
+        <select id="rigor">
+          <option value="leve">Leve (±25 cents)</option>
+          <option value="normal">Normal (±15 cents)</option>
+          <option value="exigente">Exigente (±8 cents)</option>
+        </select>
+      </label>
+      <label>Tamanho do violino
+        <select id="tamanho">
+          <option value="4/4">4/4 (inteiro)</option>
+          <option value="3/4">3/4</option>
+          <option value="1/2">1/2</option>
+          <option value="1/4">1/4</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="quarto"> Usar o 4º dedo no lugar das cordas soltas Ré, Lá e Mi</label>
+
+      <h3>Notas</h3>
+      <ol id="previa" class="fichas"></ol>
+      <p id="ultima" class="nota-rodape"></p>
+
+      <button id="comecar" class="primario">🎤 Começar</button>
+      <p class="nota-rodape">O app usa o microfone só para ouvir a nota, nada é gravado nem enviado. Toque num lugar
+        silencioso e com o violino afinado: o lugar do dedo é medido a partir das cordas soltas.</p>
+    </div>
+    <div class="braco-caixa">
+      <canvas id="bracoConfig" class="braco" aria-label="Braço do violino com os lugares dos dedos da escala"></canvas>
+      <ul class="legenda">
+        <li><i style="background:#c98a2b"></i>1º dedo</li>
+        <li><i style="background:#5f8f55"></i>2º dedo</li>
+        <li><i style="background:#4f7cab"></i>3º dedo</li>
+        <li><i style="background:#a8495c"></i>4º dedo</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Treino -->
+  <section id="telaTreino" class="tela" hidden>
+    <div class="painel">
+      <p id="tEscala" class="sobretitulo"></p>
+      <div class="alvo">
+        <span id="tNota" class="alvo-nota"></span>
+        <span id="tDedo" class="alvo-dedo"></span>
+      </div>
+      <p id="tLeitura" class="leitura" aria-live="polite"></p>
+
+      <div class="afinador" aria-hidden="true">
+        <div id="tFaixa" class="faixa"></div>
+        <div class="centro"></div>
+        <div id="tAgulha" class="agulha" hidden></div>
+        <span class="lado esq">baixo · avance</span><span class="lado dir">recue · alto</span>
+      </div>
+      <div class="segura" aria-hidden="true"><div id="tSegura"></div></div>
+
+      <div class="botoes">
+        <button id="tOuvir">🔊 Ouvir a nota</button>
+        <button id="tPular">Pular</button>
+        <button id="tParar">Terminar</button>
+      </div>
+      <ol id="tFichas" class="fichas"></ol>
+      <div class="nivel" title="Volume que o microfone está ouvindo"><span>🎤</span><div><i id="tNivel"></i></div></div>
+    </div>
+    <div class="braco-caixa">
+      <canvas id="bracoTreino" class="braco" aria-label="Braço do violino: o círculo mostra onde o dedo deve cair e a barra mostra onde ele está"></canvas>
+      <p class="nota-rodape">Círculo: onde o dedo deve cair. Barra: onde o seu dedo está agora (verde quando está no lugar).</p>
+    </div>
+  </section>
+
+  <!-- Relatório -->
+  <section id="telaRelatorio" class="tela" hidden>
+    <div class="painel">
+      <h2>Como foram os seus dedos</h2>
+      <p id="rResumo" class="resumo"></p>
+      <ul id="rDedos" class="dedos"></ul>
+      <p class="nota-rodape">"De primeira" é onde o dedo caiu antes de você corrigir, sem ouvir a nota antes.
+        É isso que mostra se a mão já sabe o lugar.</p>
+      <div class="botoes">
+        <button id="rDeNovo" class="primario">Repetir esta escala</button>
+        <button id="rVoltar">Escolher outra</button>
+      </div>
+    </div>
+    <div class="braco-caixa">
+      <canvas id="bracoRelatorio" class="braco" aria-label="Braço do violino com os pontos onde cada dedo caiu"></canvas>
+      <ul class="legenda">
+        <li><i style="background:#5fae55"></i>no lugar</li>
+        <li><i style="background:#e0a030"></i>perto</li>
+        <li><i style="background:#c8453c"></i>longe</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script src="musica.js"></script>
+<script src="audio.js"></script>
+<script src="braco.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
