@@ -1,5 +1,5 @@
-// Dedo Certo: escala com alvo. Para cada nota, o braço mostra onde o dedo deve cair; o microfone ouve a nota
-// e mostra onde o dedo está, em milímetros. A nota passa quando fica afinada pelo tempo pedido.
+// Dedo Certo: o app mostra a nota (pauta, nome e lugar no braço), você toca e ele diz se está certa.
+// Certa: vai para a próxima. Errada: diz se ficou alta ou baixa (e quantos mm) e você toca de novo.
 
 const $ = id => document.getElementById(id);
 const loja = {
@@ -7,19 +7,31 @@ const loja = {
   gravar(k, v) { try { localStorage.setItem('dedo-' + k, JSON.stringify(v)); } catch {} },
 };
 
-const RIGOR = {
-  leve:     { tol: 25, segura: 0.4 },
-  normal:   { tol: 15, segura: 0.5 },
-  exigente: { tol: 8,  segura: 0.7 },
-};
+const RIGOR = { leve: 25, normal: 15, exigente: 8 };   // tolerância em cents
+const SORTEADAS = 16;
+const ESTAVEL = 12;          // leituras seguidas (≈0,2 s) para a nota contar como "firme"
+const ESPALHA = 30;          // variação máxima (cents) entre essas leituras
+const ATAQUE = 4;            // leituras ignoradas no começo de cada arcada
 
 const op = Object.assign({ tom: 'D', ext: '1', direcao: 'sobeDesce', rigor: 'normal', tamanho: '4/4', quarto: false }, loja.ler('opcoes', {}));
+if (!RIGOR[op.rigor]) op.rigor = 'normal';
 const salvar = () => loja.gravar('opcoes', op);
 const tomAtual = () => TONALIDADES.find(t => t.id === op.tom) || TONALIDADES[0];
 const chaveExercicio = () => `${op.tom}|${op.ext}|${op.direcao}|${op.quarto ? 4 : 0}`;
 const fmtMm = mm => `${Math.abs(mm).toFixed(1).replace('.', ',')} mm`;
 const mediana = v => { if (!v.length) return null; const s = [...v].sort((a, b) => a - b); const h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
 const rotuloCurto = n => n.off === 0 ? `corda ${CORDAS[n.corda].nome} solta` : `${n.rotulo} na corda ${CORDAS[n.corda].nome}`;
+
+function notasDoExercicio() {
+  if (op.direcao !== 'sorteada') return montarEscala(tomAtual(), op.ext, op.direcao, op.quarto);
+  const escala = montarEscala(tomAtual(), op.ext, 'sobe', op.quarto), r = [];
+  while (r.length < SORTEADAS) {
+    const n = escala[Math.floor(Math.random() * escala.length)];
+    if (r.length && r[r.length - 1].m === n.m) continue;
+    r.push(n);
+  }
+  return r;
+}
 
 function mostrar(tela) {
   for (const id of ['telaConfig', 'telaTreino', 'telaRelatorio']) $(id).hidden = id !== tela;
@@ -37,7 +49,7 @@ function renderConfig() {
   $('ext').value = op.ext;
   $('direcao').value = op.direcao; $('rigor').value = op.rigor; $('tamanho').value = op.tamanho; $('quarto').checked = op.quarto;
 
-  const notas = montarEscala(tomAtual(), op.ext, op.direcao, op.quarto);
+  const notas = montarEscala(tomAtual(), op.ext, op.direcao === 'sorteada' ? 'sobe' : op.direcao, op.quarto);
   $('previa').innerHTML = notas.map(n => `<li style="--cor:${COR_DEDO[n.dedo]}" title="${rotuloCurto(n)}"><b>${n.nome}</b><small>${n.dedo}</small></li>`).join('');
   const u = loja.ler('ultimas', {})[chaveExercicio()];
   $('ultima').textContent = u ? `Da última vez (${new Date(u.data).toLocaleDateString('pt-BR')}): ${u.primeira} de ${u.total} notas certas de primeira.` : '';
@@ -56,8 +68,8 @@ async function comecar() {
     alert('Não foi possível usar o microfone. Permita o acesso no navegador e tente de novo.');
     return;
   }
-  const notas = montarEscala(tomAtual(), op.ext, op.direcao, op.quarto);
-  T = { notas, i: 0, resultados: [], quadro: (T?.quadro || 0) + 1, ultimo: performance.now(), silencioAte: 0, det: null, feito: false };
+  const notas = notasDoExercicio();
+  T = { notas, i: 0, resultados: [], quadro: (T?.quadro || 0) + 1, ultimo: performance.now(), silencioAte: 0, bloqueio: null };
   $('tEscala').textContent = `${nomeTom(tomAtual())} · ${notas.length} notas`;
   mostrar('telaTreino');
   novaNota();
@@ -65,21 +77,28 @@ async function comecar() {
 }
 
 function novaNota() {
-  T.A = { inicio: null, amostras: [], vistas: 0, segurando: 0, fora: 0, silencio: 0, dentro: [], ouviu: false };
-  T.feito = false;
+  // tentativas: cada vez que você toca a nota; a primeira é a que conta no relatório
+  T.N = { tentativas: [], ouviu: false };
+  T.leituras = []; T.vistas = 0; T.julgado = null; T.passando = false;
   const n = T.notas[T.i];
+  $('tPauta').innerHTML = pautaSvg(n);
   $('tNota').textContent = n.nome;
   $('tNota').style.color = COR_DEDO[n.dedo];
   $('tDedo').textContent = n.off === 0 ? `corda ${CORDAS[n.corda].nome} solta` : `${n.rotulo} · corda ${CORDAS[n.corda].nome}`;
-  $('tLeitura').textContent = 'Toque a nota com o arco e segure.';
-  $('tLeitura').className = 'leitura';
+  veredito('', 'Toque a nota.');
   renderFichas();
+}
+
+function veredito(cls, texto, detalhe = '') {
+  const el = $('tVeredito');
+  el.className = 'veredito ' + cls;
+  el.innerHTML = `<b>${texto}</b>${detalhe ? `<span>${detalhe}</span>` : ''}`;
 }
 
 function renderFichas() {
   $('tFichas').innerHTML = T.notas.map((n, i) => {
     const r = T.resultados[i];
-    const cls = i === T.i && !T.feito ? 'atual' : !r ? '' : !r.acertou ? 'pulou' : r.primeira ? 'ok' : 'quase';
+    const cls = i === T.i && !T.passando ? 'atual' : !r ? '' : r.pulou ? 'pulou' : r.primeira ? 'ok' : 'quase';
     return `<li class="${cls}" style="--cor:${COR_DEDO[n.dedo]}" title="${rotuloCurto(n)}"><b>${n.nome}</b><small>${n.dedo}</small></li>`;
   }).join('');
 }
@@ -97,151 +116,132 @@ function passo(id) {
   const agora = performance.now(), dt = Math.min(0.1, (agora - T.ultimo) / 1000);
   T.ultimo = agora;
   const d = lerMicrofone();
-  T.det = agora < T.silencioAte ? null : d;
+  const det = agora < T.silencioAte ? null : d;
   $('tNivel').style.width = `${Math.min(100, Math.sqrt(mic.nivel / 0.15) * 100)}%`;
-  const n = T.notas[T.i], A = T.A, rig = RIGOR[op.rigor];
-  if (n && !T.feito) {
-    if (T.det) {
-      const dif = centsAlvo(T.det.midi, n);
-      if (A.inicio === null) A.inicio = agora;
-      A.silencio = 0;
-      // onde o dedo caiu: as primeiras leituras perto do alvo (até 1,5 semitom), depois do ataque do arco
-      if (Math.abs(dif) <= 150 && A.amostras.length < 8) { if (++A.vistas > 3) A.amostras.push(dif); }
-      if (Math.abs(dif) <= rig.tol) { A.segurando += dt; A.fora = 0; A.dentro.push(dif); }
-      else { A.fora += dt; if (A.fora > 0.15) A.segurando = Math.max(0, A.segurando - dt * 2); }
-      if (A.segurando >= rig.segura) concluir(true);
-    } else if (agora >= T.silencioAte) {
-      A.silencio += dt;
-      if (A.silencio > 0.25) A.segurando = 0;    // a nota tem que ser contínua
-    }
+  if (T.passando) return;
+  const n = T.notas[T.i];
+
+  // depois de um veredito, espera você parar o arco ou mudar a nota antes de ouvir de novo
+  if (T.bloqueio) {
+    if (!det) { T.bloqueio.silencio += dt; if (T.bloqueio.silencio > 0.12) T.bloqueio = null; }
+    else if (Math.abs(det.midi - T.bloqueio.m) * 100 > 40) T.bloqueio = null;
+    else T.bloqueio.silencio = 0;
+    if (T.bloqueio) return;
   }
-  if (T && id === T.quadro) desenharTreino();
+
+  if (!det) { T.leituras = []; T.vistas = 0; return; }
+  if (++T.vistas <= ATAQUE) return;
+  T.leituras.push(det.midi);
+  if (T.leituras.length > ESTAVEL) T.leituras.shift();
+  if (T.leituras.length < ESTAVEL) return;
+  const max = Math.max(...T.leituras), min = Math.min(...T.leituras);
+  if ((max - min) * 100 > ESPALHA) return;
+  julgar(n, mediana(T.leituras));
 }
 
-function concluir(acertou) {
-  const n = T.notas[T.i], A = T.A, rig = RIGOR[op.rigor];
-  const colocacao = mediana(A.amostras);
-  const primeira = acertou && colocacao !== null && Math.abs(colocacao) <= rig.tol && !A.ouviu;
-  T.resultados.push({ acertou, colocacao, primeira, ouviu: A.ouviu });
-  T.feito = true;
-  const el = $('tLeitura');
-  if (acertou) {
-    if (primeira) { el.textContent = 'Certo de primeira!'; el.className = 'leitura ok'; }
-    else if (colocacao !== null && n.off > 0) {
-      const mm = deslocMm(n.off, colocacao);
-      el.textContent = `Certo. O dedo caiu ${fmtMm(mm)} ${mm > 0 ? 'perto demais do cavalete' : 'perto demais da pestana'} e você corrigiu.`;
-      el.className = 'leitura quase';
-    } else { el.textContent = 'Certo.'; el.className = 'leitura quase'; }
+function julgar(n, midi) {
+  const tol = RIGOR[op.rigor], dif = centsAlvo(midi, n);
+  const certo = Math.abs(dif) <= tol;
+  T.N.tentativas.push(dif);
+  T.julgado = { dif, certo };
+  T.bloqueio = { m: midi, silencio: 0 };
+  T.leituras = []; T.vistas = 0;
+
+  if (certo) {
+    const primeira = T.N.tentativas.length === 1 && !T.N.ouviu;
+    T.resultados[T.i] = { primeira, colocacao: T.N.ouviu ? null : T.N.tentativas[0], tentativas: T.N.tentativas.length };
+    veredito('ok', primeira ? '✓ Certo de primeira!' : '✓ Certo!', n.off ? 'O dedo caiu no lugar.' : '');
     somAcerto();
-  } else { el.textContent = 'Pulada.'; el.className = 'leitura'; }
-  renderFichas();
-  setTimeout(() => {
-    if (!T || !T.feito) return;
-    if (T.i + 1 >= T.notas.length) terminar();
-    else { T.i++; novaNota(); }
-  }, 750);
+    T.passando = true;
+    renderFichas();
+    setTimeout(proxima, 900);
+  } else if (Math.abs(dif) > 100) {
+    veredito('erro', `✗ Você tocou ${nomeMidi(midi)}`,
+      n.off ? `Era ${n.nome}: ${n.rotulo} na corda ${CORDAS[n.corda].nome}. Confira a corda e o dedo e toque de novo.`
+        : `Era ${n.nome}: a corda ${CORDAS[n.corda].nome} solta, sem dedo. Toque de novo.`);
+  } else if (n.off === 0) {
+    veredito('quase', `✗ Corda ${CORDAS[n.corda].nome} ${dif > 0 ? 'alta' : 'baixa'}`,
+      `${dif > 0 ? 'Afrouxe' : 'Aperte'} um pouco o microafinador e toque de novo.`);
+  } else {
+    const mm = deslocMm(n.off, dif);
+    veredito('quase', `✗ ${dif > 0 ? 'Alto' : 'Baixo'}`,
+      `O dedo caiu ${fmtMm(mm)} ${dif > 0 ? 'perto demais do cavalete: recue para o lado da pestana' : 'perto demais da pestana: avance para o lado do cavalete'} e toque de novo.`);
+  }
+  redesenhar();
 }
 
-function desenharTreino() {
-  const n = T.notas[T.i], A = T.A, rig = RIGOR[op.rigor];
-  const dif = T.det && n ? centsAlvo(T.det.midi, n) : null;
-
-  $('tFaixa').style.left = `${50 - rig.tol}%`; $('tFaixa').style.width = `${rig.tol * 2}%`;
-  const ag = $('tAgulha');
-  ag.hidden = dif === null;
-  if (dif !== null) {
-    ag.style.left = `${50 + Math.max(-50, Math.min(50, dif))}%`;
-    ag.classList.toggle('ok', Math.abs(dif) <= rig.tol);
-  }
-  $('tSegura').style.width = `${Math.min(100, (A?.segurando || 0) / rig.segura * 100)}%`;
-
-  if (!T.feito && n) {
-    const el = $('tLeitura');
-    if (dif === null) {
-      if (A.inicio !== null && A.silencio > 0.25) { el.textContent = 'Segure a nota sem parar o arco.'; el.className = 'leitura'; }
-    } else if (Math.abs(dif) <= rig.tol) {
-      el.textContent = 'No lugar! Segure…'; el.className = 'leitura ok';
-    } else if (n.off === 0) {
-      el.textContent = Math.abs(dif) > 100 ? `Você tocou ${nomeMidi(T.det.midi)}. Toque a corda ${CORDAS[n.corda].nome} solta, sem dedo.`
-        : `A corda ${CORDAS[n.corda].nome} está ${dif > 0 ? 'alta: afrouxe' : 'baixa: aperte'} um pouco no microafinador.`;
-      el.className = 'leitura quase';
-    } else {
-      const mm = deslocMm(n.off, dif);
-      const onde = dif > 0 ? `Recue o dedo ${fmtMm(mm)}, para o lado da pestana.` : `Avance o dedo ${fmtMm(mm)}, para o lado do cavalete.`;
-      el.textContent = Math.abs(dif) > 100 ? `Você tocou ${nomeMidi(T.det.midi)}. ${onde}` : onde;
-      el.className = 'leitura ' + (Math.abs(dif) > 100 ? 'erro' : 'quase');
-    }
-  }
-
-  const tocado = dif !== null && n && n.off > 0 && Math.abs(dif) <= 250
-    ? { off: n.off + dif / 100, ok: Math.abs(dif) <= rig.tol, mm: deslocMm(n.off, dif) } : null;
-  desenharBraco($('bracoTreino'), { lugares: T.notas, atual: T.feito ? null : n, proximo: T.notas[T.i + 1], tocado });
+function proxima() {
+  if (!T || T.fim) return;
+  if (T.i + 1 >= T.notas.length) { terminar(); return; }
+  T.i++;
+  novaNota();
+  redesenhar();
 }
 
 $('tOuvir').addEventListener('click', () => {
-  if (!T || T.feito) return;
-  const n = T.notas[T.i];
-  tocarNota(n.m, 1.3);
+  if (!T || T.passando) return;
+  tocarNota(T.notas[T.i].m, 1.3);
   T.silencioAte = performance.now() + 1700;   // o microfone não conta a nota de exemplo
-  T.A.ouviu = true; T.A.segurando = 0;
+  T.N.ouviu = true;
 });
-$('tPular').addEventListener('click', () => { if (T && !T.feito) concluir(false); });
+$('tPular').addEventListener('click', () => {
+  if (!T || T.passando) return;
+  T.resultados[T.i] = { pulou: true, primeira: false, colocacao: T.N.ouviu ? null : T.N.tentativas[0] ?? null, tentativas: T.N.tentativas.length };
+  T.passando = true;
+  proxima();
+});
 $('tParar').addEventListener('click', () => terminar());
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('telaTreino').hidden) terminar(); });
 
 // ---------- Relatório ----------
 function terminar() {
-  if (!T) return;
+  if (!T || T.fim) return;
   desligarMicrofone();
-  T.quadro++;
-  const R = T.resultados, tocadas = T.notas.slice(0, R.length);
-  const rig = RIGOR[op.rigor];
-  const acertos = R.filter(r => r.acertou).length, primeira = R.filter(r => r.primeira).length;
+  T.quadro++; T.fim = true;
+  const tocadas = T.notas.map((n, i) => ({ n, r: T.resultados[i] })).filter(x => x.r);
+  const tol = RIGOR[op.rigor];
+  const primeira = tocadas.filter(x => x.r.primeira).length;
 
-  if (R.length) {
+  if (tocadas.length) {
     const ultimas = loja.ler('ultimas', {});
-    ultimas[chaveExercicio()] = { data: Date.now(), primeira, total: R.length };
+    ultimas[chaveExercicio()] = { data: Date.now(), primeira, total: tocadas.length };
     loja.gravar('ultimas', ultimas);
   }
-  $('rResumo').innerHTML = R.length
-    ? `<b>${primeira}</b> de ${R.length} notas certas de primeira · ${acertos} acertadas no total${R.length < T.notas.length ? ` (parou na ${R.length}ª de ${T.notas.length})` : ''}.`
+  $('rResumo').innerHTML = tocadas.length
+    ? `<b>${primeira}</b> de ${tocadas.length} notas certas de primeira${tocadas.length < T.notas.length ? ` (parou na ${tocadas.length}ª de ${T.notas.length})` : ''}.`
     : 'Nenhuma nota tocada.';
 
-  // agrupa por tipo de dedo (ex.: "2º dedo alto"), com a distância em mm de onde ele caiu de primeira
+  // por tipo de dedo (ex.: "2º dedo alto"): onde ele caiu na primeira vez, em mm
   const grupos = new Map();
-  tocadas.forEach((n, i) => {
-    if (n.off === 0) return;
-    const g = grupos.get(n.rotulo) || { rotulo: n.rotulo, dedo: n.dedo, off: n.off, cordas: new Set(), mm: [], tolMm: Math.abs(deslocMm(n.off, rig.tol)) };
+  for (const { n, r } of tocadas) {
+    if (n.off === 0) continue;
+    const g = grupos.get(n.rotulo) || { rotulo: n.rotulo, dedo: n.dedo, off: n.off, cordas: new Set(), mm: [], tolMm: Math.abs(deslocMm(n.off, tol)) };
     g.cordas.add(CORDAS[n.corda].nome);
-    const c = R[i].colocacao;
-    if (c !== null && !R[i].ouviu) g.mm.push(deslocMm(n.off, c));
+    if (r.colocacao !== null && r.colocacao !== undefined && Math.abs(r.colocacao) <= 150) g.mm.push(deslocMm(n.off, r.colocacao));
     grupos.set(n.rotulo, g);
-  });
-  const lista = [...grupos.values()].sort((a, b) => a.off - b.off);
-  $('rDedos').innerHTML = lista.map(g => {
-    let veredito, cls;
+  }
+  const lado = mm => `${fmtMm(mm)} ${mm < 0 ? 'para a pestana' : 'para o cavalete'}`;
+  $('rDedos').innerHTML = [...grupos.values()].sort((a, b) => a.off - b.off).map(g => {
+    let texto, cls;
     const med = mediana(g.mm), faixa = g.mm.length ? Math.max(...g.mm) - Math.min(...g.mm) : 0;
-    if (med === null) { veredito = 'Sem leitura de primeira (nota pulada ou ouvida antes).'; cls = ''; }
+    if (med === null) { texto = 'Sem leitura da primeira vez (nota pulada, ouvida antes ou outra nota).'; cls = ''; }
     else if (g.mm.length >= 3 && faixa > g.tolMm * 4) {
-      const lado = mm => Math.abs(mm) < 0.05 ? 'no lugar' : `${fmtMm(mm)} ${mm < 0 ? 'para a pestana' : 'para o cavalete'}`;
-      veredito = `Cada vez num lugar: caiu de ${lado(Math.min(...g.mm))} até ${lado(Math.max(...g.mm))}. Toque devagar olhando a fita, até a mão decorar.`;
+      texto = `Cada vez num lugar: caiu de ${lado(Math.min(...g.mm))} até ${lado(Math.max(...g.mm))}. Toque devagar olhando o braço, até a mão decorar.`;
       cls = 'erro';
-    } else if (Math.abs(med) <= g.tolMm) { veredito = 'Cai no lugar. 👍'; cls = 'ok'; }
-    else if (med > 0) { veredito = `Cai ${fmtMm(med)} perto demais do cavalete (fica alto). Recue um pouco esse dedo.`; cls = 'quase'; }
-    else { veredito = `Cai ${fmtMm(med)} perto demais da pestana (fica baixo). Avance um pouco esse dedo.`; cls = 'quase'; }
+    } else if (Math.abs(med) <= g.tolMm) { texto = 'Cai no lugar. 👍'; cls = 'ok'; }
+    else if (med > 0) { texto = `Cai ${fmtMm(med)} perto demais do cavalete (fica alto). Recue um pouco esse dedo.`; cls = 'quase'; }
+    else { texto = `Cai ${fmtMm(med)} perto demais da pestana (fica baixo). Avance um pouco esse dedo.`; cls = 'quase'; }
     return `<li class="${cls}"><span class="bola" style="background:${COR_DEDO[g.dedo]}">${g.dedo}</span>
-      <div><b>${g.rotulo}</b> <small>corda${g.cordas.size > 1 ? 's' : ''} ${[...g.cordas].join(', ')} · ${g.mm.length} leitura${g.mm.length === 1 ? '' : 's'}</small><p>${veredito}</p></div></li>`;
+      <div><b>${g.rotulo}</b> <small>corda${g.cordas.size > 1 ? 's' : ''} ${[...g.cordas].join(', ')} · ${g.mm.length} leitura${g.mm.length === 1 ? '' : 's'}</small><p>${texto}</p></div></li>`;
   }).join('') || '<li>Nenhum dedo para avaliar (só cordas soltas).</li>';
 
-  // pontos no braço: onde o dedo caiu de primeira em cada nota
   T.marcas = [];
-  tocadas.forEach((n, i) => {
-    const c = R[i].colocacao;
-    if (n.off === 0 || c === null || R[i].ouviu) return;
-    const cor = Math.abs(c) <= rig.tol ? '#5fae55' : Math.abs(c) <= rig.tol * 2.5 ? '#e0a030' : '#c8453c';
+  tocadas.forEach(({ n, r }, i) => {
+    const c = r.colocacao;
+    if (n.off === 0 || c === null || c === undefined || Math.abs(c) > 150) return;
+    const cor = Math.abs(c) <= tol ? '#5fae55' : Math.abs(c) <= tol * 2.5 ? '#e0a030' : '#c8453c';
     T.marcas.push({ corda: n.corda, off: n.off + c / 100, cor, desvio: ((i * 7) % 5 - 2) * 4 });
   });
-  T.fim = true;
   mostrar('telaRelatorio');
 }
 
@@ -251,7 +251,14 @@ $('comecar').addEventListener('click', comecar);
 
 // ---------- Desenho ----------
 function redesenhar() {
-  if (!$('telaConfig').hidden) desenharBraco($('bracoConfig'), { lugares: montarEscala(tomAtual(), op.ext, op.direcao, op.quarto) });
+  if (!$('telaConfig').hidden) {
+    desenharBraco($('bracoConfig'), { lugares: montarEscala(tomAtual(), op.ext, op.direcao === 'sorteada' ? 'sobe' : op.direcao, op.quarto) });
+  }
+  if (!$('telaTreino').hidden && T && !T.fim) {
+    const n = T.notas[T.i], j = T.julgado;
+    const tocado = j && n.off > 0 && Math.abs(j.dif) <= 250 ? { off: n.off + j.dif / 100, ok: j.certo, mm: deslocMm(n.off, j.dif) } : null;
+    desenharBraco($('bracoTreino'), { lugares: T.notas, atual: n, tocado });
+  }
   if (!$('telaRelatorio').hidden && T) desenharBraco($('bracoRelatorio'), { lugares: T.notas, marcas: T.marcas });
 }
 addEventListener('resize', redesenhar);

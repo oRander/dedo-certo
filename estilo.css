@@ -57,23 +57,26 @@ button.primario:hover { background: #5f1f29; }
 
 /* treino */
 .sobretitulo { margin: 0; color: var(--suave); font-size: .9rem; }
-.alvo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0 4px; }
-.alvo-nota { font: 700 3.6rem/1 var(--serif); }
-.alvo-dedo { font-size: 1.15rem; font-weight: 600; }
-.leitura { min-height: 3em; margin: 8px 0; font-size: 1.1rem; font-weight: 600; }
-.leitura.ok { color: var(--ok); }
-.leitura.quase { color: var(--quase); }
-.leitura.erro { color: var(--erro); }
+/* nota pedida: pauta + nome */
+.cartao-nota { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 8px 0 4px; }
+.cartao-nota > div:last-child { display: flex; flex-direction: column; gap: 4px; }
+.pauta { width: 220px; height: 150px; background: #fff; border: 1px solid var(--linha); border-radius: 10px; }
+.pauta line { stroke: #3a3128; stroke-width: 1.3; }
+.pauta line.sup { stroke-width: 1.6; }
+.pauta .clave { font: 64px "Segoe UI Symbol", "Noto Music", "Bravura Text", serif; fill: #3a3128; }
+.pauta .acidente { font: 26px "Segoe UI Symbol", "Noto Music", serif; fill: #1d1915; }
+.pauta .cabeca { fill: #1d1915; }
+.pauta .furo { fill: #fff; }
+.alvo-nota { font: 700 3.4rem/1 var(--serif); }
+.alvo-dedo { font-size: 1.1rem; font-weight: 600; }
 
-.afinador { position: relative; height: 46px; margin-top: 6px; border-radius: 10px; background: #efe7d7; overflow: hidden; }
-.afinador .faixa { position: absolute; top: 0; bottom: 0; background: #cfe5c7; }
-.afinador .centro { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ok); }
-.afinador .agulha { position: absolute; top: 6px; bottom: 6px; width: 6px; margin-left: -3px; border-radius: 3px; background: var(--quase); transition: left .06s linear; }
-.afinador .agulha.ok { background: var(--ok); }
-.afinador .lado { position: absolute; bottom: 3px; font-size: .7rem; color: var(--suave); }
-.afinador .esq { left: 8px; } .afinador .dir { right: 8px; }
-.segura { height: 8px; margin-top: 8px; border-radius: 4px; background: #efe7d7; overflow: hidden; }
-.segura div { height: 100%; width: 0; background: var(--ok); }
+/* veredito */
+.veredito { min-height: 92px; margin: 14px 0 4px; padding: 14px 16px; border-radius: 12px; background: #f3ecdf; }
+.veredito b { display: block; font: 700 1.6rem/1.2 var(--serif); }
+.veredito span { display: block; margin-top: 4px; font-size: 1.02rem; }
+.veredito.ok { background: #e1f0dc; color: #2d6a29; }
+.veredito.quase { background: #f8ead0; color: #8a5a0c; }
+.veredito.erro { background: #f5dcd8; color: #962f27; }
 
 .nivel { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: .9rem; }
 .nivel div { flex: 1; height: 6px; border-radius: 3px; background: #efe7d7; overflow: hidden; }
@@ -97,4 +100,5 @@ button.primario:hover { background: #5f1f29; }
   #telaConfig .braco-caixa { order: 0; }
   .braco { height: 60vh; }
   .alvo-nota { font-size: 2.8rem; }
+  .pauta { width: 180px; height: 123px; }
 }

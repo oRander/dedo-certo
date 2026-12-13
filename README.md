@@ -4,11 +4,11 @@ Treino de escalas no violino, na 1ª posição. O app ouve pelo microfone e most
 
 ## Como funciona
 
-1. Escolha a tonalidade (maiores e menores harmônicas), a extensão (1 oitava, 2 oitavas ou toda a 1ª posição), a direção e o rigor.
-2. Para cada nota, o braço marca o lugar do dedo (como as fitas que se colam no violino) e a nota seguinte.
-3. Toque com o arco. Uma barra mostra onde o seu dedo está e o texto diz quanto recuar (para a pestana) ou avançar (para o cavalete).
-4. A nota passa quando você a segura afinada. **🔊 Ouvir a nota** toca a nota antes, mas aí ela não conta como "de primeira".
-5. No fim, o relatório mostra, dedo por dedo, se ele cai no lugar, alto, baixo ou cada vez num lugar, e um mapa no braço com onde cada dedo caiu de primeira.
+1. Escolha a tonalidade (maiores e menores harmônicas), a extensão (1 oitava, 2 oitavas ou toda a 1ª posição), a ordem (subindo, descendo ou sorteadas) e o rigor.
+2. O app mostra a nota na pauta, o nome, a corda e o dedo, e marca no braço onde o dedo deve cair.
+3. Você toca. Quando a nota firma, ele diz se está **certa**, **alta** ou **baixa** (e quantos milímetros mover o dedo), ou se você tocou outra nota. A barra no braço mostra onde o dedo caiu.
+4. Certa: vai para a próxima. Errada: corrija e toque de novo. **🔊 Ouvir a nota** toca a nota antes, mas aí ela não conta como "de primeira".
+5. No fim, o relatório mostra, dedo por dedo, se ele cai no lugar, alto, baixo ou cada vez num lugar, e um mapa no braço com onde cada dedo caiu da primeira vez.
 
 O lugar é calculado pela afinação: a nota a *n* semitons da corda solta fica a L·(1 − 2^(−n/12)) da pestana, em que L é o comprimento da corda (328 mm no violino 4/4; há opções para 3/4, 1/2 e 1/4). Por isso o violino precisa estar afinado.
 

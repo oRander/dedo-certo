@@ -20,11 +20,12 @@
       <h2>Escolha a escala</h2>
       <label>Tonalidade <select id="tom"></select></label>
       <label>Extensão <select id="ext"></select></label>
-      <label>Direção
+      <label>Ordem
         <select id="direcao">
-          <option value="sobeDesce">Subir e descer</option>
+          <option value="sobeDesce">Subir e descer a escala</option>
           <option value="sobe">Só subir</option>
           <option value="desce">Só descer</option>
+          <option value="sorteada">Sorteadas (16 notas)</option>
         </select>
       </label>
       <label>Rigor
@@ -67,19 +68,14 @@
   <section id="telaTreino" class="tela" hidden>
     <div class="painel">
       <p id="tEscala" class="sobretitulo"></p>
-      <div class="alvo">
-        <span id="tNota" class="alvo-nota"></span>
-        <span id="tDedo" class="alvo-dedo"></span>
+      <div class="cartao-nota">
+        <div id="tPauta"></div>
+        <div>
+          <span id="tNota" class="alvo-nota"></span>
+          <span id="tDedo" class="alvo-dedo"></span>
+        </div>
       </div>
-      <p id="tLeitura" class="leitura" aria-live="polite"></p>
-
-      <div class="afinador" aria-hidden="true">
-        <div id="tFaixa" class="faixa"></div>
-        <div class="centro"></div>
-        <div id="tAgulha" class="agulha" hidden></div>
-        <span class="lado esq">baixo · avance</span><span class="lado dir">recue · alto</span>
-      </div>
-      <div class="segura" aria-hidden="true"><div id="tSegura"></div></div>
+      <div id="tVeredito" class="veredito" aria-live="polite"></div>
 
       <div class="botoes">
         <button id="tOuvir">🔊 Ouvir a nota</button>
@@ -91,7 +87,7 @@
     </div>
     <div class="braco-caixa">
       <canvas id="bracoTreino" class="braco" aria-label="Braço do violino: o círculo mostra onde o dedo deve cair e a barra mostra onde ele está"></canvas>
-      <p class="nota-rodape">Círculo: onde o dedo deve cair. Barra: onde o seu dedo está agora (verde quando está no lugar).</p>
+      <p class="nota-rodape">O círculo mostra onde o dedo deve cair. Depois que você toca, a barra mostra onde ele caiu.</p>
     </div>
   </section>
 
@@ -101,7 +97,7 @@
       <h2>Como foram os seus dedos</h2>
       <p id="rResumo" class="resumo"></p>
       <ul id="rDedos" class="dedos"></ul>
-      <p class="nota-rodape">"De primeira" é onde o dedo caiu antes de você corrigir, sem ouvir a nota antes.
+      <p class="nota-rodape">Conta só a primeira vez que você tocou cada nota, sem ouvir a nota antes.
         É isso que mostra se a mão já sabe o lugar.</p>
       <div class="botoes">
         <button id="rDeNovo" class="primario">Repetir esta escala</button>
@@ -122,6 +118,7 @@
 <script src="musica.js"></script>
 <script src="audio.js"></script>
 <script src="braco.js"></script>
+<script src="pauta.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
