@@ -16,8 +16,12 @@ const MODOS = {
   menor: [0, 2, 3, 5, 7, 8, 11],   // menor harmônica
 };
 
-// Tonalidades na ordem em que costumam ser estudadas no violino
+// Tonalidades na ordem em que costumam ser estudadas no violino. As cromáticas vão de Dó a Dó passando por
+// todas as notas; "grafia" diz se as notas pretas se escrevem com ♯, com ♭ ou com ♯ subindo e ♭ descendo.
 const TONALIDADES = [
+  { id: 'crom', letra: 'C', alt: 0, modo: 'cromatica', grafia: 'misto', grupo: 'cromatica', nome: 'Dó a Dó cromática: ♯ subindo, ♭ descendo' },
+  { id: 'cromS', letra: 'C', alt: 0, modo: 'cromatica', grafia: 'sustenido', grupo: 'cromatica', nome: 'Dó a Dó cromática: só sustenidos (♯)' },
+  { id: 'cromB', letra: 'C', alt: 0, modo: 'cromatica', grafia: 'bemol', grupo: 'cromatica', nome: 'Dó a Dó cromática: só bemóis (♭)' },
   { id: 'D', letra: 'D', alt: 0, modo: 'maior' },
   { id: 'G', letra: 'G', alt: 0, modo: 'maior' },
   { id: 'A', letra: 'A', alt: 0, modo: 'maior' },
@@ -35,9 +39,12 @@ const TONALIDADES = [
 ];
 
 const sinal = alt => alt > 0 ? '♯'.repeat(alt) : '♭'.repeat(-alt);
-const nomeTom = t => `${PT[t.letra]}${sinal(t.alt)} ${t.modo === 'maior' ? 'maior' : 'menor harmônica'}`;
+const nomeTom = t => t.nome || `${PT[t.letra]}${sinal(t.alt)} ${t.modo === 'maior' ? 'maior' : 'menor harmônica'}`;
 const NOMES_PC = ['Dó', 'Dó♯', 'Ré', 'Mi♭', 'Mi', 'Fá', 'Fá♯', 'Sol', 'Sol♯', 'Lá', 'Si♭', 'Si'];
 const nomeMidi = m => NOMES_PC[((Math.round(m) % 12) + 12) % 12];
+const NOMES_SUST = ['Dó', 'Dó♯', 'Ré', 'Ré♯', 'Mi', 'Fá', 'Fá♯', 'Sol', 'Sol♯', 'Lá', 'Lá♯', 'Si'];
+const NOMES_BEM = ['Dó', 'Ré♭', 'Ré', 'Mi♭', 'Mi', 'Fá', 'Sol♭', 'Sol', 'Lá♭', 'Lá', 'Si♭', 'Si'];
+const pcDe = tom => (PC_LETRA[LETRAS.indexOf(tom.letra)] + tom.alt + 12) % 12;
 
 // O que cada distância da corda solta (em semitons) é, na 1ª posição
 const DEDOS = [
@@ -80,7 +87,7 @@ function escalaDe(tom) {
 
 // Extensões possíveis na 1ª posição para uma tonalidade
 function extensoes(tom) {
-  const { pcTonica } = escalaDe(tom);
+  const pcTonica = pcDe(tom);
   const t0 = 55 + ((pcTonica - 55) % 12 + 12) % 12;
   const ops = [{ id: '1', nome: '1 oitava' }];
   if (t0 + 24 <= NOTA_MAX) ops.push({ id: '2', nome: '2 oitavas' });
@@ -90,11 +97,13 @@ function extensoes(tom) {
 
 // Lista de notas do exercício
 function montarEscala(tom, ext, direcao, quarto) {
-  const { pcTonica, graus } = escalaDe(tom);
+  const pcTonica = pcDe(tom);
   const t0 = 55 + ((pcTonica - 55) % 12 + 12) % 12;
   let de = t0, ate = t0 + 12;
   if (ext === '2') ate = t0 + 24;
   if (ext === 'toda') { de = 55; ate = NOTA_MAX; }
+  if (tom.modo === 'cromatica') return cromatica(tom, de, ate, direcao, quarto);
+  const { graus } = escalaDe(tom);
   const notas = [];
   for (let m = de; m <= ate; m++) {
     const g = graus.find(g => g.pc === ((m % 12) + 12) % 12);
@@ -105,6 +114,25 @@ function montarEscala(tom, ext, direcao, quarto) {
   if (direcao === 'sobeDesce') notas.push(...notas.slice(0, -1).reverse());
   if (direcao === 'desce') notas.reverse();
   return notas;
+}
+
+// Escala cromática: todas as notas de "de" a "ate". Subindo usa ♯ e descendo usa ♭, a não ser que a grafia
+// peça só um dos dois. O mesmo som muda de dedo conforme a grafia só a 6 semitons da corda (Sol♯ × Lá♭).
+function cromatica(tom, de, ate, direcao, quarto) {
+  const lista = bemol => {
+    const r = [];
+    for (let m = de; m <= ate; m++) {
+      const nome = (bemol ? NOMES_BEM : NOMES_SUST)[m % 12];
+      const d = dedilhar(m, quarto, bemol && nome.includes('♭'));
+      if (d) r.push({ m, nome, ...d });
+    }
+    return r;
+  };
+  const sobe = lista(tom.grafia === 'bemol');
+  const desce = lista(tom.grafia !== 'sustenido').reverse();
+  if (direcao === 'sobe') return sobe;
+  if (direcao === 'desce') return desce;
+  return [...sobe, ...desce.slice(1)];
 }
 
 // ---------- Geometria do braço ----------

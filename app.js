@@ -24,7 +24,8 @@ const rotuloCurto = n => n.off === 0 ? `corda ${CORDAS[n.corda].nome} solta` : `
 
 function notasDoExercicio() {
   if (op.direcao !== 'sorteada') return montarEscala(tomAtual(), op.ext, op.direcao, op.quarto);
-  const escala = montarEscala(tomAtual(), op.ext, 'sobe', op.quarto), r = [];
+  // na cromática sorteia entre as duas grafias (Dó♯ e Ré♭), que se escrevem diferente na pauta
+  const escala = montarEscala(tomAtual(), op.ext, tomAtual().modo === 'cromatica' ? 'sobeDesce' : 'sobe', op.quarto), r = [];
   while (r.length < SORTEADAS) {
     const n = escala[Math.floor(Math.random() * escala.length)];
     if (r.length && r[r.length - 1].m === n.m) continue;
@@ -41,7 +42,9 @@ function mostrar(tela) {
 // ---------- Configuração ----------
 function renderConfig() {
   comprimento = TAMANHOS[op.tamanho];
-  $('tom').innerHTML = TONALIDADES.map(t => `<option value="${t.id}">${nomeTom(t)}</option>`).join('');
+  const opcao = t => `<option value="${t.id}">${nomeTom(t)}</option>`;
+  $('tom').innerHTML = `<optgroup label="Cromática: todas as notas, com ♯ e ♭">${TONALIDADES.filter(t => t.grupo).map(opcao).join('')}</optgroup>`
+    + `<optgroup label="Escalas maiores e menores">${TONALIDADES.filter(t => !t.grupo).map(opcao).join('')}</optgroup>`;
   $('tom').value = op.tom;
   const exts = extensoes(tomAtual());
   if (!exts.some(e => e.id === op.ext)) op.ext = '1';
